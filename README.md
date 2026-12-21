@@ -1,2 +1,0 @@
-# med-state
-med-state
