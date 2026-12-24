@@ -17,11 +17,24 @@ def load(path, default):
         return default
 
 
+def send_mail(subject, body, user, pwd, to, host):
+    msg = MIMEText(body, "plain", "utf-8")
+    msg["Subject"] = subject
+    msg["From"] = user
+    msg["To"] = to
+    with smtplib.SMTP_SSL(host, 465, timeout=30) as s:
+        s.login(user, pwd)
+        s.send_message(msg)
+
+
 state = load("state.json", {})
 remind = load("remind.json", {})
 
 now = datetime.now(timezone.utc)
 events = state.get("events", [])
+
+# 手动触发时置 true：跳过“到点判断”，直接发一封测试信，且不改 remind.json
+force = os.environ.get("FORCE", "").strip().lower() in ("1", "true", "yes", "on")
 
 due = []
 for dose, hours in REG.items():
@@ -38,6 +51,39 @@ for dose, hours in REG.items():
         due.append((dose, next_at))
         remind[dose] = iso
 
+user = os.environ["SMTP_USER"]
+pwd = os.environ["SMTP_PASS"]
+to = os.environ["MAIL_TO"]
+host = os.environ.get("SMTP_HOST") or "smtp.qq.com"
+
+# ---------- 测试路径：手动强制发信，用来验证 SMTP 配置 ----------
+if force:
+    lines = [
+        "这是一封测试邮件，用来验证 GitHub Actions 的 SMTP 配置。",
+        "",
+        "发送时间（北京时间）：" + now.astimezone(CST).strftime("%Y-%m-%d %H:%M:%S"),
+        "发信账号：" + user,
+        "收信账号：" + to,
+        "SMTP 服务器：" + host + ":465",
+        "",
+        "当前 remind.json：" + json.dumps(remind, ensure_ascii=False),
+    ]
+    if due:
+        lines.append("")
+        lines.append("注意：此刻本来就有到点的药 —— " + " / ".join(
+            "%s（应服 %s）" % (d, t.astimezone(CST).strftime("%m-%d %H:%M")) for d, t in due))
+    body = "\n".join(lines)
+
+    try:
+        send_mail("【测试】服药提醒 · SMTP 连通性验证", body, user, pwd, to, host)
+    except Exception as e:
+        print("TEST FAILED:", type(e).__name__, e)
+        sys.exit(1)
+
+    print("test sent to:", to)
+    sys.exit(0)
+# ---------- 测试路径结束 ----------
+
 if not due:
     print("nothing due")
     sys.exit(0)
@@ -47,19 +93,7 @@ body = "\n\n".join(
     for d, t in due
 )
 
-user = os.environ["SMTP_USER"]
-pwd = os.environ["SMTP_PASS"]
-to = os.environ["MAIL_TO"]
-host = os.environ.get("SMTP_HOST") or "smtp.qq.com"
-
-msg = MIMEText(body, "plain", "utf-8")
-msg["Subject"] = "该吃药了 · " + " / ".join(d for d, _ in due)
-msg["From"] = user
-msg["To"] = to
-
-with smtplib.SMTP_SSL(host, 465, timeout=30) as s:
-    s.login(user, pwd)
-    s.send_message(msg)
+send_mail("该吃药了 · " + " / ".join(d for d, _ in due), body, user, pwd, to, host)
 
 # 只有发信成功才落盘；发信失败脚本会抛异常，标记不更新，下次重试
 with open("remind.json", "w", encoding="utf-8") as f:
