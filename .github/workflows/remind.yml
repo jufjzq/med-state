@@ -5,6 +5,11 @@ on:
     # 每 5 分钟（GitHub 的最小间隔），从第 2 分钟起避开整点拥堵
     - cron: '2-59/5 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: '强制发一封测试邮件（不判断是否到点，不改 remind.json）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +34,7 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO:   ${{ secrets.MAIL_TO }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          FORCE:     ${{ inputs.force }}
         run: python3 remind.py
 
       - name: 回写已提醒标记
