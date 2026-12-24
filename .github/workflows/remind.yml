@@ -1,0 +1,45 @@
+name: dose-reminder
+
+on:
+  schedule:
+    # 每 5 分钟（GitHub 的最小间隔），从第 2 分钟起避开整点拥堵
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: remind
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 检查并发送邮件
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO:   ${{ secrets.MAIL_TO }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+        run: python3 remind.py
+
+      - name: 回写已提醒标记
+        run: |
+          if git diff --quiet remind.json; then
+            echo "no change"
+            exit 0
+          fi
+          git config user.name  "dose-bot"
+          git config user.email "dose-bot@users.noreply.github.com"
+          git add remind.json
+          git commit -m "remind: $(date -u +%FT%TZ)"
+          git pull --rebase --autostash
+          git push
