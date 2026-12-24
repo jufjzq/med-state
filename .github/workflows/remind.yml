@@ -2,8 +2,8 @@ name: dose-reminder
 
 on:
   schedule:
-    # 每 5 分钟（GitHub 的最小间隔），从第 2 分钟起避开整点拥堵
-    - cron: '2-59/5 * * * *'
+    # 每 5 分钟（GitHub 支持的最小间隔）
+    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       force:
