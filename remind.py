@@ -59,7 +59,7 @@ host = os.environ.get("SMTP_HOST") or "smtp.qq.com"
 # ---------- 测试路径：手动强制发信，用来验证 SMTP 配置 ----------
 # 临时开关：True = 每次运行都发一封运行报告（用来验证 cron 是否会自己跑）
 # 验证完请改成 False，恢复正常逻辑
-ALWAYS_SEND = True
+ALWAYS_SEND = False
 
 if force or ALWAYS_SEND:
     lines = [
