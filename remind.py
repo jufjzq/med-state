@@ -57,7 +57,11 @@ to = os.environ["MAIL_TO"]
 host = os.environ.get("SMTP_HOST") or "smtp.qq.com"
 
 # ---------- 测试路径：手动强制发信，用来验证 SMTP 配置 ----------
-if force:
+# 临时开关：True = 每次运行都发一封运行报告（用来验证 cron 是否会自己跑）
+# 验证完请改成 False，恢复正常逻辑
+ALWAYS_SEND = True
+
+if force or ALWAYS_SEND:
     lines = [
         "这是一封测试邮件，用来验证 GitHub Actions 的 SMTP 配置。",
         "",
@@ -72,10 +76,19 @@ if force:
         lines.append("")
         lines.append("注意：此刻本来就有到点的药 —— " + " / ".join(
             "%s（应服 %s）" % (d, t.astimezone(CST).strftime("%m-%d %H:%M")) for d, t in due))
+    else:
+        lines.append("")
+        lines.append("本次没有任何药到点。")
     body = "\n".join(lines)
 
+    subject = "【测试】服药提醒 · SMTP 连通性验证" if force else (
+        "【运行报告】" + now.astimezone(CST).strftime("%m-%d %H:%M") + " 这次执行跑了")
+    if ALWAYS_SEND and not force:
+        lines.insert(0, "这是每 5 分钟一次的运行报告，用来验证 GitHub Actions 的 cron 是否在自动执行。")
+        body = "\n".join(lines)
+
     try:
-        send_mail("【测试】服药提醒 · SMTP 连通性验证", body, user, pwd, to, host)
+        send_mail(subject, body, user, pwd, to, host)
     except Exception as e:
         print("TEST FAILED:", type(e).__name__, e)
         sys.exit(1)
